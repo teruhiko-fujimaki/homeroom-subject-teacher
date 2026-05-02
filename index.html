@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小学校 教科担任一覧表</title>
+<style>
+  :root {
+    --primary-color: #4a90e2;
+    --primary-hover: #357abd;
+    --bg-color: #f5f7fa;
+    --panel-bg: #ffffff;
+    --text-color: #333333;
+    --border-color: #e1e4e8;
+    --dropzone-bg: #f8fbff;
+    --dropzone-hover: #eaf2fc;
+  }
+  body {
+    font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background-color: var(--primary-color);
+    color: white;
+    padding: 1rem 2rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  h1 { margin: 0; font-size: 1.5rem; }
+  main {
+    display: flex;
+    flex-direction: column;
+    padding: 2rem;
+    gap: 2rem;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  #settings-panel {
+    max-width: 800px;
+  }
+  #main-panel {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .panel {
+    background: var(--panel-bg);
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+  }
+  h2 { font-size: 1.25rem; margin-top: 0; border-bottom: 2px solid var(--primary-color); padding-bottom: 0.5rem; }
+  h3 { font-size: 1rem; margin-bottom: 0.5rem; color: #555; }
+  
+  /* Form elements */
+  input[type="text"], input[type="file"] {
+    width: calc(100% - 18px);
+    padding: 8px;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 0.9rem;
+    max-width: 400px;
+  }
+  input[type="text"]:focus {
+    outline: 2px solid var(--primary-color);
+    border-color: transparent;
+  }
+  button {
+    background-color: var(--primary-color);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+  }
+  button:hover { background-color: var(--primary-hover); }
+  button:disabled { background-color: #ccc; cursor: not-allowed; }
+  button:focus { outline: 2px solid #ff9800; outline-offset: 2px; }
+  
+  .setting-group { margin-bottom: 1.5rem; }
+  .setting-group ul {
+    list-style: none; padding: 0; margin: 0;
+    max-height: 150px; overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: #fafafa;
+    max-width: 400px;
+  }
+  .setting-group li {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+  }
+  .setting-group li:last-child { border-bottom: none; }
+  .delete-btn {
+    background: #ff4d4f; padding: 2px 6px; font-size: 0.8rem;
+  }
+  .delete-btn:hover { background: #d9363e; }
+  .csv-import { margin-top: 0.5rem; font-size: 0.85rem; }
+  
+  /* Teacher Pool */
+  #teacher-pool {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    background: #f9f9f9;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    min-height: 50px;
+  }
+  .teacher-item {
+    background: white;
+    border: 1px solid var(--primary-color);
+    color: var(--primary-color);
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: grab;
+    user-select: none;
+    font-weight: bold;
+    font-size: 0.95rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .teacher-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+  }
+  .teacher-item:active { cursor: grabbing; transform: translateY(0); }
+  .teacher-item:focus { outline: 2px solid #ff9800; outline-offset: 2px; }
+  
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+    background: white;
+  }
+  th, td {
+    border: 1px solid var(--border-color);
+    padding: 8px;
+    text-align: center;
+    min-width: 90px;
+  }
+  th {
+    background-color: #f1f5f9;
+    font-weight: bold;
+    color: #333;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  th[scope="row"] {
+    left: 0;
+    z-index: 20;
+  }
+  .dropzone {
+    min-height: 44px;
+    background-color: var(--dropzone-bg);
+    transition: background-color 0.2s;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+  .dropzone.dragover {
+    background-color: var(--dropzone-hover);
+    outline: 2px dashed var(--primary-color);
+    outline-offset: -2px;
+  }
+  .assigned-teacher {
+    background: var(--primary-color);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  }
+  .remove-assign-btn {
+    background: none;
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0 4px;
+    line-height: 1;
+    border-radius: 50%;
+  }
+  .remove-assign-btn:hover { background: rgba(255,255,255,0.2); }
+  .remove-assign-btn:focus { outline: 2px solid white; outline-offset: 1px; }
+
+  .empty-cell-text {
+    color: #aaa;
+    font-size: 0.8rem;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>小学校 教科担任一覧表</h1>
+</header>
+
+<main>
+  <section id="main-panel" class="panel" aria-labelledby="main-heading">
+    <h2 id="main-heading">2. 割り当て（画面3）</h2>
+    
+    <details open style="margin-bottom: 1.5rem; background: #fff5e6; border-left: 4px solid #ff9800; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+      <summary style="padding: 1rem; cursor: pointer; font-weight: bold; color: #e65100; font-size: 1.1rem; outline: none; user-select: none;">
+        先生リスト <span style="font-size:0.85rem; font-weight:normal; color:#e65100; margin-left:8px;">(クリックで開閉)</span>
+      </summary>
+      <div style="padding: 0 1rem 1rem 1rem;">
+        <p style="font-size:0.9rem; color:#333; margin-bottom: 0.5rem;">下の先生の名前を、表の各セルにドラッグ＆ドロップしてください。<br>（※同じセルに複数の先生を割り当てることができます。先生をダブルクリックでリストから削除できます）</p>
+        <div id="teacher-pool" aria-label="ドラッグ可能な先生リスト" role="list">
+          <!-- 先生アイテムがここに入る -->
+        </div>
+      </div>
+    </details>
+
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 0.5rem;">
+      <button id="export-csv-btn" aria-label="割り当て表をCSVで出力" style="background-color: #28a745; display: flex; align-items: center; gap: 4px;">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/><path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/></svg>
+        CSV出力
+      </button>
+    </div>
+    <div style="overflow-x: auto; max-height: 60vh; overflow-y: auto;">
+      <table id="assignment-table" aria-label="教科担任割り当てマトリクス表">
+        <thead>
+          <tr id="table-header-row">
+            <th scope="col" style="z-index: 30; left: 0;">学級 \ 役割・教科</th>
+            <!-- 役割・教科ヘッダーが動的に入る -->
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <!-- 学級行とドロップセルが動的に入る -->
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="settings-panel" class="panel" aria-labelledby="settings-heading">
+    <h2 id="settings-heading">1. 設定（画面1, 2）</h2>
+    
+    <div class="setting-group">
+      <h3 id="class-label">学級の設定</h3>
+      <input type="text" id="class-input" placeholder="例: １年１組" aria-labelledby="class-label" maxlength="20">
+      <button id="add-class-btn" aria-label="学級を追加">追加</button>
+      <div class="csv-import">
+        <label for="class-csv">CSV取り込み:</label>
+        <input type="file" id="class-csv" accept=".csv" aria-label="学級リストのCSV取り込み">
+      </div>
+      <ul id="class-list" aria-label="登録された学級一覧" tabindex="0"></ul>
+    </div>
+
+    <div class="setting-group">
+      <h3 id="role-label">役割（役職）の設定</h3>
+      <p style="font-size:0.8rem; color:#666; margin-bottom: 0.5rem;">標準: 担任, 学年主任</p>
+      <label for="role-input" style="font-size:0.85rem; display:block; margin-bottom:0.2rem;">独自役割 (最大5個): <span id="custom-role-count">0</span>/5</label>
+      <input type="text" id="role-input" placeholder="例: 副担任" aria-labelledby="role-label" maxlength="20">
+      <button id="add-role-btn" aria-label="独自役割を追加">追加</button>
+      <ul id="custom-role-list" aria-label="登録された独自役割一覧" tabindex="0"></ul>
+    </div>
+
+    <div class="setting-group">
+      <h3 id="subject-label">教科の設定</h3>
+      <p style="font-size:0.8rem; color:#666; margin-bottom: 0.5rem;">標準: 国語, 算数, 理科, 社会, 生活, 音楽, 図画工作, 家庭, 体育, 外国語, 道徳, 総合的な学習の時間, 特別活動</p>
+      <label for="subject-input" style="font-size:0.85rem; display:block; margin-bottom:0.2rem;">独自教科 (最大6個): <span id="custom-subject-count">0</span>/6</label>
+      <input type="text" id="subject-input" placeholder="例: プログラミング" aria-labelledby="subject-label" maxlength="20">
+      <button id="add-subject-btn" aria-label="独自教科を追加">追加</button>
+      <ul id="custom-subject-list" aria-label="登録された独自教科一覧" tabindex="0"></ul>
+    </div>
+
+    <div class="setting-group">
+      <h3 id="teacher-label">先生の設定</h3>
+      <input type="text" id="teacher-input" placeholder="例: 山田太郎" aria-labelledby="teacher-label" maxlength="20">
+      <button id="add-teacher-btn" aria-label="先生を追加">追加</button>
+      <div class="csv-import">
+        <label for="teacher-csv">CSV取り込み:</label>
+        <input type="file" id="teacher-csv" accept=".csv" aria-label="先生リストのCSV取り込み">
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // State
+  const standardRoles = ["担任", "学年主任"];
+  const standardSubjects = ["国語", "算数", "理科", "社会", "生活", "音楽", "図画工作", "家庭", "体育", "外国語", "道徳", "総合的な学習の時間", "特別活動"];
+  let state = {
+    classes: [], 
+    customRoles: [],
+    customSubjects: [], 
+    teachers: [], 
+    // assignments is now { "className": { "columnName": ["teacherName1", "teacherName2"] } }
+    assignments: {} 
+  };
+
+  // DOM Elements
+  const els = {
+    classInput: document.getElementById('class-input'),
+    addClassBtn: document.getElementById('add-class-btn'),
+    classCsv: document.getElementById('class-csv'),
+    classList: document.getElementById('class-list'),
+    
+    roleInput: document.getElementById('role-input'),
+    addRoleBtn: document.getElementById('add-role-btn'),
+    customRoleList: document.getElementById('custom-role-list'),
+    customRoleCount: document.getElementById('custom-role-count'),
+    
+    subjectInput: document.getElementById('subject-input'),
+    addSubjectBtn: document.getElementById('add-subject-btn'),
+    customSubjectList: document.getElementById('custom-subject-list'),
+    customSubjectCount: document.getElementById('custom-subject-count'),
+    
+    teacherInput: document.getElementById('teacher-input'),
+    addTeacherBtn: document.getElementById('add-teacher-btn'),
+    teacherCsv: document.getElementById('teacher-csv'),
+    teacherPool: document.getElementById('teacher-pool'),
+    
+    exportCsvBtn: document.getElementById('export-csv-btn'),
+    tableHeaderRow: document.getElementById('table-header-row'),
+    tableBody: document.getElementById('table-body')
+  };
+
+  function init() {
+    setupEventListeners();
+    // Default mock data just for visual feedback, uncomment to start empty
+    // state.classes = ["１年１組", "１年２組"];
+    // state.teachers = ["山田太郎", "鈴木花子", "佐藤一郎"];
+    renderAll();
+  }
+
+  function setupEventListeners() {
+    els.addClassBtn.addEventListener('click', () => addClass(els.classInput.value));
+    els.classInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') addClass(els.classInput.value); });
+    els.classCsv.addEventListener('change', (e) => handleCsv(e, addClass));
+
+    els.addRoleBtn.addEventListener('click', () => addCustomRole(els.roleInput.value));
+    els.roleInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') addCustomRole(els.roleInput.value); });
+
+    els.addSubjectBtn.addEventListener('click', () => addCustomSubject(els.subjectInput.value));
+    els.subjectInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') addCustomSubject(els.subjectInput.value); });
+
+    els.addTeacherBtn.addEventListener('click', () => addTeacher(els.teacherInput.value));
+    els.teacherInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') addTeacher(els.teacherInput.value); });
+    els.teacherCsv.addEventListener('change', (e) => handleCsv(e, addTeacher));
+    
+    if (els.exportCsvBtn) {
+      els.exportCsvBtn.addEventListener('click', exportToCSV);
+    }
+  }
+
+  function sanitize(str) {
+    return str.trim();
+  }
+
+  function addClass(name) {
+    name = sanitize(name);
+    if (!name) return;
+    if (!state.classes.includes(name)) {
+      state.classes.push(name);
+      if (!state.assignments[name]) state.assignments[name] = {};
+      els.classInput.value = '';
+      renderClasses();
+      renderTable();
+    }
+  }
+
+  function removeClass(name) {
+    state.classes = state.classes.filter(c => c !== name);
+    delete state.assignments[name];
+    renderClasses();
+    renderTable();
+  }
+
+  function addCustomRole(name) {
+    name = sanitize(name);
+    if (!name) return;
+    if (state.customRoles.length >= 5) {
+      alert('独自役割は最大5個までです。');
+      return;
+    }
+    if (!state.customRoles.includes(name) && !standardRoles.includes(name) && !standardSubjects.includes(name) && !state.customSubjects.includes(name)) {
+      state.customRoles.push(name);
+      els.roleInput.value = '';
+      renderCustomRoles();
+      renderTable();
+    }
+  }
+
+  function removeCustomRole(name) {
+    state.customRoles = state.customRoles.filter(r => r !== name);
+    Object.keys(state.assignments).forEach(cls => {
+      delete state.assignments[cls][name];
+    });
+    renderCustomRoles();
+    renderTable();
+  }
+
+  function addCustomSubject(name) {
+    name = sanitize(name);
+    if (!name) return;
+    if (state.customSubjects.length >= 6) {
+      alert('独自教科は最大6個までです。');
+      return;
+    }
+    if (!state.customSubjects.includes(name) && !standardSubjects.includes(name) && !standardRoles.includes(name) && !state.customRoles.includes(name)) {
+      state.customSubjects.push(name);
+      els.subjectInput.value = '';
+      renderCustomSubjects();
+      renderTable();
+    }
+  }
+
+  function removeCustomSubject(name) {
+    state.customSubjects = state.customSubjects.filter(s => s !== name);
+    Object.keys(state.assignments).forEach(cls => {
+      delete state.assignments[cls][name];
+    });
+    renderCustomSubjects();
+    renderTable();
+  }
+
+  function addTeacher(name) {
+    name = sanitize(name);
+    if (!name) return;
+    if (name.length > 20) name = name.substring(0, 20);
+    if (!state.teachers.includes(name)) {
+      state.teachers.push(name);
+      els.teacherInput.value = '';
+      renderTeachers();
+    }
+  }
+
+  function removeTeacher(name) {
+    state.teachers = state.teachers.filter(t => t !== name);
+    Object.keys(state.assignments).forEach(cls => {
+      Object.keys(state.assignments[cls]).forEach(subj => {
+        // filter out the removed teacher from the assigned array
+        if (state.assignments[cls][subj] && Array.isArray(state.assignments[cls][subj])) {
+          state.assignments[cls][subj] = state.assignments[cls][subj].filter(n => n !== name);
+          // if empty, remove the subject key
+          if (state.assignments[cls][subj].length === 0) {
+            delete state.assignments[cls][subj];
+          }
+        }
+      });
+    });
+    renderTeachers();
+    renderTable();
+  }
+
+  function handleCsv(event, addFunction) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target.result;
+      const lines = text.split(/\r\n|\n/);
+      lines.forEach(line => {
+        const value = line.split(',')[0].trim();
+        if (value) addFunction(value);
+      });
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function renderAll() {
+    renderClasses();
+    renderCustomRoles();
+    renderCustomSubjects();
+    renderTeachers();
+    renderTable();
+  }
+
+  function renderClasses() {
+    els.classList.innerHTML = '';
+    state.classes.forEach(c => {
+      const li = document.createElement('li');
+      li.textContent = c;
+      const btn = document.createElement('button');
+      btn.textContent = '削除';
+      btn.className = 'delete-btn';
+      btn.onclick = () => removeClass(c);
+      btn.setAttribute('aria-label', `学級「${c}」を削除`);
+      li.appendChild(btn);
+      els.classList.appendChild(li);
+    });
+  }
+
+  function renderCustomRoles() {
+    els.customRoleList.innerHTML = '';
+    els.customRoleCount.textContent = state.customRoles.length;
+    els.addRoleBtn.disabled = state.customRoles.length >= 5;
+    
+    state.customRoles.forEach(r => {
+      const li = document.createElement('li');
+      li.textContent = r;
+      const btn = document.createElement('button');
+      btn.textContent = '削除';
+      btn.className = 'delete-btn';
+      btn.onclick = () => removeCustomRole(r);
+      btn.setAttribute('aria-label', `独自役割「${r}」を削除`);
+      li.appendChild(btn);
+      els.customRoleList.appendChild(li);
+    });
+  }
+
+  function renderCustomSubjects() {
+    els.customSubjectList.innerHTML = '';
+    els.customSubjectCount.textContent = state.customSubjects.length;
+    els.addSubjectBtn.disabled = state.customSubjects.length >= 6;
+    
+    state.customSubjects.forEach(s => {
+      const li = document.createElement('li');
+      li.textContent = s;
+      const btn = document.createElement('button');
+      btn.textContent = '削除';
+      btn.className = 'delete-btn';
+      btn.onclick = () => removeCustomSubject(s);
+      btn.setAttribute('aria-label', `独自教科「${s}」を削除`);
+      li.appendChild(btn);
+      els.customSubjectList.appendChild(li);
+    });
+  }
+
+  function renderTeachers() {
+    els.teacherPool.innerHTML = '';
+    if (state.teachers.length === 0) {
+      els.teacherPool.innerHTML = '<span class="empty-cell-text">先生が登録されていません。</span>';
+      return;
+    }
+
+    state.teachers.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 'teacher-item';
+      div.textContent = t;
+      div.draggable = true;
+      div.tabIndex = 0; // Focusable for accessibility
+      div.setAttribute('role', 'listitem');
+      div.setAttribute('aria-label', `先生: ${t}`);
+      
+      div.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', t);
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      
+      div.title = "ドラッグで割り当て / ダブルクリックでリストから削除";
+      div.addEventListener('dblclick', () => {
+        if(confirm(`先生「${t}」をリストから削除しますか？`)) {
+          removeTeacher(t);
+        }
+      });
+      // Accessibility: enter key to delete
+      div.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          if(confirm(`先生「${t}」をリストから削除しますか？`)) {
+            removeTeacher(t);
+          }
+        }
+      });
+      
+      els.teacherPool.appendChild(div);
+    });
+  }
+
+  function renderTable() {
+    els.tableHeaderRow.innerHTML = '<th scope="col" style="z-index: 30; left: 0;">学級 \\ 役割・教科</th>';
+    const allRoles = [...standardRoles, ...state.customRoles];
+    const allSubjects = [...standardSubjects, ...state.customSubjects];
+    const allColumns = [...allRoles, ...allSubjects];
+    
+    allColumns.forEach(s => {
+      const th = document.createElement('th');
+      th.textContent = s;
+      th.setAttribute('scope', 'col');
+      if (allRoles.includes(s)) {
+        th.style.backgroundColor = '#e8f0fe'; // light blue background for roles to distinguish
+        th.style.borderBottom = '2px solid #4a90e2';
+      }
+      els.tableHeaderRow.appendChild(th);
+    });
+
+    els.tableBody.innerHTML = '';
+    
+    if (state.classes.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = allColumns.length + 1;
+      td.textContent = '学級が登録されていません。';
+      td.style.color = '#888';
+      tr.appendChild(td);
+      els.tableBody.appendChild(tr);
+      return;
+    }
+
+    state.classes.forEach(c => {
+      const tr = document.createElement('tr');
+      const thClass = document.createElement('th');
+      thClass.textContent = c;
+      thClass.setAttribute('scope', 'row');
+      tr.appendChild(thClass);
+
+      allColumns.forEach(s => {
+        const td = document.createElement('td');
+        if (allRoles.includes(s)) {
+          td.style.backgroundColor = '#f8fbff'; // very subtle tint for role columns
+        }
+        
+        const dropzone = document.createElement('div');
+        dropzone.className = 'dropzone';
+        dropzone.setAttribute('aria-label', `${c}の${s}の担任`);
+        dropzone.tabIndex = 0;
+        
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault(); 
+          dropzone.classList.add('dragover');
+          e.dataTransfer.dropEffect = 'copy';
+        });
+        dropzone.addEventListener('dragleave', () => {
+          dropzone.classList.remove('dragover');
+        });
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+          const teacherName = e.dataTransfer.getData('text/plain');
+          if (teacherName && state.teachers.includes(teacherName)) {
+            assignTeacher(c, s, teacherName);
+          }
+        });
+
+        // Get array of assigned teachers
+        const assignedTeachers = state.assignments[c] && state.assignments[c][s] ? state.assignments[c][s] : [];
+        
+        if (assignedTeachers.length > 0) {
+          assignedTeachers.forEach(teacherName => {
+            const badge = document.createElement('div');
+            badge.className = 'assigned-teacher';
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = teacherName;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-assign-btn';
+            removeBtn.textContent = '×';
+            removeBtn.setAttribute('aria-label', `${c}の${s}から${teacherName}先生の割り当てを解除`);
+            removeBtn.onclick = () => unassignTeacher(c, s, teacherName);
+            
+            badge.appendChild(nameSpan);
+            badge.appendChild(removeBtn);
+            dropzone.appendChild(badge);
+          });
+        } else {
+          const emptyText = document.createElement('span');
+          emptyText.className = 'empty-cell-text';
+          emptyText.textContent = '未設定';
+          dropzone.appendChild(emptyText);
+        }
+
+        td.appendChild(dropzone);
+        tr.appendChild(td);
+      });
+      els.tableBody.appendChild(tr);
+    });
+  }
+
+  function assignTeacher(className, subjectName, teacherName) {
+    if (!state.assignments[className]) state.assignments[className] = {};
+    if (!state.assignments[className][subjectName]) {
+      state.assignments[className][subjectName] = [];
+    }
+    
+    // Prevent duplicate assignments of the same teacher in the same cell
+    if (!state.assignments[className][subjectName].includes(teacherName)) {
+      state.assignments[className][subjectName].push(teacherName);
+      renderTable();
+    }
+  }
+
+  function unassignTeacher(className, subjectName, teacherName) {
+    if (state.assignments[className] && state.assignments[className][subjectName]) {
+      state.assignments[className][subjectName] = state.assignments[className][subjectName].filter(name => name !== teacherName);
+      if (state.assignments[className][subjectName].length === 0) {
+        delete state.assignments[className][subjectName];
+      }
+      renderTable();
+    }
+  }
+
+  function exportToCSV() {
+    const allRoles = [...standardRoles, ...state.customRoles];
+    const allSubjects = [...standardSubjects, ...state.customSubjects];
+    const allColumns = [...allRoles, ...allSubjects];
+    
+    if (state.classes.length === 0) {
+      alert("出力するデータがありません。");
+      return;
+    }
+
+    let csvContent = "学級 \\ 役割・教科," + allColumns.join(",") + "\n";
+
+    state.classes.forEach(c => {
+      let row = [c];
+      allColumns.forEach(s => {
+        const assignedTeachers = state.assignments[c] && state.assignments[c][s] ? state.assignments[c][s] : [];
+        const cellText = assignedTeachers.join(" / ");
+        row.push('"' + cellText.replace(/"/g, '""') + '"');
+      });
+      csvContent += row.join(",") + "\n";
+    });
+
+    const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+    const blob = new Blob([bom, csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "教科担任一覧.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  init();
+</script>
+</body>
+</html>
